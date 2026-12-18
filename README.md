@@ -282,7 +282,7 @@ Displays the last logins to the machine.
 Example:
 ```kdl
 last-login {
-  user username="marcel" num-logins=2
+  user username="marcel" num-logins=2 host-color="cyan" time-color="light-black"
 }
 ```
 
@@ -292,6 +292,8 @@ Children:
 Properties of `user`:
 - `username`: Username of the user. Supports `$VAR` and `${VAR}` environment variable expansion (e.g. `username="$USER"`). Unset variables are kept literally.
 - `num-logins`: The number of logins to display.
+- `host-color`: Optional foreground color for the host/IP of each login. Options are the same as `command`'s `color` property (`light` variants are written kebab-case, e.g. `light-black`). Defaults to the terminal's default color.
+- `time-color`: Optional foreground color for the login time. Same options and default as `host-color`.
 
 ### Last Run
 

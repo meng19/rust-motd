@@ -13,6 +13,7 @@ use time::error::IndeterminateOffset as TimeIndeterminateOffsetError;
 use time::error::InvalidFormatDescription as TimeInvalidFormatDescriptionError;
 use time::OffsetDateTime;
 
+use crate::color::Color;
 use crate::command::{BetterCommand, BetterCommandError};
 use crate::component::Component;
 use crate::config::expand::expand_env;
@@ -26,6 +27,10 @@ pub struct User {
     pub username: String,
     #[knus(property)]
     pub num_logins: usize,
+    #[knus(property)]
+    pub host_color: Option<Color>,
+    #[knus(property)]
+    pub time_color: Option<Color>,
 }
 
 #[derive(knus::Decode, Debug)]
@@ -124,8 +129,14 @@ fn format_entry(
     entry: &Enter,
     longest_location: usize,
     time_format: &str,
+    host_color: Option<Color>,
+    time_color: Option<Color>,
 ) -> Result<String, LastLoginError> {
     let location = format!("{:>width$}", entry.host, width = longest_location);
+    let location = match host_color {
+        Some(color) => format!("{}{}{}", color.fg_str(), location, style::Reset),
+        None => location,
+    };
     let login_time = entry.login_time;
 
     let exit = match entry.exit {
@@ -147,15 +158,22 @@ fn format_entry(
         }
     };
 
+    // There has to be a better way to go from a time OffsetDateTime to a
+    // chrono DateTime
+    let login_time = Local
+        .timestamp_opt(login_time.unix_timestamp(), 0)
+        .unwrap()
+        .format(time_format)
+        .to_string();
+    let login_time = match time_color {
+        Some(color) => format!("{}{}{}", color.fg_str(), login_time, style::Reset),
+        None => login_time,
+    };
+
     Ok(format!(
         "{indent}from {location} at {login_time} ({exit})",
         location = location,
-        // There has to be a better way to go from a time OffsetDateTime to a
-        // chrono DateTime
-        login_time = Local
-            .timestamp_opt(login_time.unix_timestamp(), 0)
-            .unwrap()
-            .format(time_format),
+        login_time = login_time,
         exit = exit,
         indent = " ".repeat(2 * INDENT_WIDTH),
     ))
@@ -174,6 +192,8 @@ impl LastLogin {
         for User {
             username,
             num_logins,
+            host_color,
+            time_color,
         } in self.users
         {
             let username = expand_env(&username);
@@ -188,7 +208,13 @@ impl LastLogin {
             match longest_location {
                 Some(longest_location) => {
                     let formatted_entries = entries.iter().map(|entry| {
-                        format_entry(entry, longest_location, &global_config.time_format)
+                        format_entry(
+                            entry,
+                            longest_location,
+                            &global_config.time_format,
+                            host_color,
+                            time_color,
+                        )
                     });
                     for entry in formatted_entries {
                         match entry {
@@ -208,5 +234,51 @@ impl LastLogin {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry() -> Enter {
+        Enter {
+            user: "alice".to_string(),
+            host: "10.0.0.1".to_string(),
+            line: "pts/0".to_string(),
+            login_time: OffsetDateTime::from_unix_timestamp(0).unwrap(),
+            exit: Exit::StillLoggedIn,
+        }
+    }
+
+    #[test]
+    fn formats_entry_without_colors() {
+        let formatted = format_entry(&entry(), 10, "%Y-%m-%d %H:%M:%S", None, None).unwrap();
+        assert!(formatted.starts_with("    from   10.0.0.1 at "));
+        assert!(!formatted.contains(Color::Cyan.fg_str()));
+        assert!(!formatted.contains(Color::LightBlack.fg_str()));
+    }
+
+    #[test]
+    fn formats_entry_with_host_and_time_colors() {
+        let formatted = format_entry(
+            &entry(),
+            10,
+            "%Y-%m-%d %H:%M:%S",
+            Some(Color::Cyan),
+            Some(Color::LightBlack),
+        )
+        .unwrap();
+        let expected_host = format!("{}{}{}", Color::Cyan.fg_str(), "  10.0.0.1", style::Reset);
+        let expected_time = format!(
+            "{}{}{}",
+            Color::LightBlack.fg_str(),
+            Local
+                .timestamp_opt(0, 0)
+                .unwrap()
+                .format("%Y-%m-%d %H:%M:%S"),
+            style::Reset
+        );
+        assert!(formatted.contains(&format!("from {expected_host} at {expected_time} (")));
     }
 }

@@ -1,6 +1,7 @@
 use clap::Parser;
 use std::process::ExitCode;
 
+mod color;
 mod command;
 mod components;
 mod config;

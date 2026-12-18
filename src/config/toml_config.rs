@@ -133,6 +133,8 @@ impl<'de> Deserialize<'de> for Config {
                                     .map(|(username, num_logins)| User {
                                         username,
                                         num_logins,
+                                        host_color: None,
+                                        time_color: None,
                                     })
                                     .collect(),
                             }));
