@@ -15,6 +15,7 @@ use time::OffsetDateTime;
 
 use crate::command::{BetterCommand, BetterCommandError};
 use crate::component::Component;
+use crate::config::expand::expand_env;
 use crate::config::global_config::GlobalConfig;
 use crate::constants::INDENT_WIDTH;
 use crate::default_prepare;
@@ -175,6 +176,7 @@ impl LastLogin {
             num_logins,
         } in self.users
         {
+            let username = expand_env(&username);
             println!("{}{}:", " ".repeat(INDENT_WIDTH), username);
             let entries = logins
                 .iter()

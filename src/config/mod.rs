@@ -1,3 +1,4 @@
+pub mod expand;
 pub mod get_config;
 pub mod global_config;
 pub mod kdl_config;

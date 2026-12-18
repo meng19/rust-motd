@@ -290,7 +290,7 @@ Children:
 - `user`: Specify once for each user.
 
 Properties of `user`:
-- `username`: Username of the user.
+- `username`: Username of the user. Supports `$VAR` and `${VAR}` environment variable expansion (e.g. `username="$USER"`). Unset variables are kept literally.
 - `num-logins`: The number of logins to display.
 
 ### Last Run
